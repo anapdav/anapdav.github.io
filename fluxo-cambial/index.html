@@ -25,8 +25,9 @@ h1{font-size:21px;font-weight:600}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start;margin-bottom:14px}
 .grid.g1{grid-template-columns:1fr}
 .grid.g3{grid-template-columns:1fr 1fr 1fr}
-.grid.g23{grid-template-columns:1fr 1.3fr}
+.grid.g23{grid-template-columns:minmax(500px,580px) 1fr}
 @media (max-width:980px){.grid,.grid.g3,.grid.g23{grid-template-columns:1fr}}
+.panel.tabela{overflow-x:auto}
 .panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;overflow:hidden}
 .panel h2{font-size:12.5px;margin:0 0 10px;font-weight:650;text-transform:uppercase;
   letter-spacing:.05em;border-bottom:2px solid var(--asif-ouro);display:inline-block;padding-bottom:3px}
@@ -36,17 +37,21 @@ svg{width:100%;display:block}
 .note b{color:var(--ink2)}
 .legend{display:flex;gap:14px;font-size:11.5px;color:var(--ink2);margin-top:6px;flex-wrap:wrap}
 .legend .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-table.fx{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
-.fx th{font-size:11px;font-weight:700;padding:6px;text-align:right;white-space:nowrap;
-  background:#eef0ea;color:#3c4a36;border-bottom:1px solid var(--axis)}
+/* tabela no formato do semanal da XP: cabeçalho e total em navy, números pretos */
+table.fx{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13.5px}
+.fx th{font-size:12px;font-weight:700;padding:7px 10px;text-align:right;white-space:nowrap;
+  background:var(--asif-navy);color:#fff}
 .fx th:first-child{text-align:left}
-.fx td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--grid);white-space:nowrap}
-.fx td.name{text-align:left}
-.fx tr.b td{font-weight:700;background:#f3f2ec}
-.fx tr.n1 td.name{padding-left:14px}
-.fx tr.n2 td.name{padding-left:28px;color:var(--ink2)}
-.fx td.pos{color:var(--pos)} .fx td.neg{color:var(--neg)} .fx td.mut{color:var(--muted)}
-.fx th.ref, .fx td.ref{background:rgba(201,168,76,.14)}
+.fx td{padding:5.5px 10px;text-align:right;border-bottom:1px solid var(--grid);
+  white-space:nowrap;color:var(--ink)}
+.fx td.name{text-align:left;white-space:normal}
+.fx tr.b td{font-weight:700;background:#efede6;border-top:1px solid var(--axis)}
+.fx tr.n1 td.name{padding-left:16px}
+.fx tr.n2 td.name{padding-left:32px;color:var(--ink2);font-size:12.5px}
+.fx tr.n2 td{font-size:12.5px}
+.fx td.mut{color:var(--muted)}
+.fx tr.total td{background:var(--asif-navy);color:#fff;font-weight:700;border-bottom:0}
+.fx-nota{font-size:11px;color:var(--muted);margin-top:6px}
 footer{margin-top:22px;font-size:11.5px;color:var(--muted);border-top:1px solid var(--grid);
   padding-top:12px;line-height:1.6;max-width:1180px}
 </style>
@@ -62,9 +67,10 @@ footer{margin-top:22px;font-size:11.5px;color:var(--muted);border-top:1px solid 
   </header>
 
   <div class="grid g23">
-    <div class="panel">
+    <div class="panel tabela">
       <h2>Câmbio contratado — <span id="semRef"></span></h2>
       <div id="tbSemanal"></div>
+      <div class="fx-nota" id="tbNota"></div>
       <div class="note" id="tbFonte"></div>
     </div>
     <div class="panel">
@@ -217,7 +223,7 @@ const somaJ = (k, de, ate) => {
 const ROWS = [
   ['Comercial (a)','13967',0,1],
   ['Exportações (+)','13962',1,0],
-  ['ACC — adiantamentos s/ contratos de câmbio','13963',2,0],
+  ['Adiantamentos s/ contratos (ACC)','13963',2,0],
   ['Pagamento antecipado','13964',2,0],
   ['Demais','13965',2,0],
   ['Importações (−)','13966',1,0],
@@ -227,21 +233,21 @@ const ROWS = [
 ];
 const fmtM = v => v==null ? '—' : (v<0?'−':'')+Math.abs(Math.round(v)).toLocaleString('pt-BR');
 let h = `<table class="fx"><tr><th>US$ milhões</th>`+
-  `<th class="ref">Semana ${fdm(deSem)}–${fdm(ultimo)}</th>`+
-  `<th>Mês (${mlab(mesCorr)})</th><th>Ano (${anoCorr})</th></tr>`;
-const cel = (v,ref) => `<td class="${v==null?'mut':(v<0?'neg':'pos')}${ref?' ref':''}">${fmtM(v)}</td>`;
+  `<th>Semana*</th><th>Mês*</th><th>Ano ${anoCorr}*</th></tr>`;
+const cel = v => `<td class="${v==null?'mut':''}">${fmtM(v)}</td>`;
 for(const [nm,k,nv,b] of ROWS){
   h += `<tr class="${b?'b':''} n${nv}"><td class="name">${nm}</td>`+
-    cel(somaJ(k,deSem,ultimo),true)+cel(somaJ(k,mesCorr+'-01',ultimo))+cel(somaJ(k,anoCorr+'-01-01',ultimo))+'</tr>';
+    cel(somaJ(k,deSem,ultimo))+cel(somaJ(k,mesCorr+'-01',ultimo))+cel(somaJ(k,anoCorr+'-01-01',ultimo))+'</tr>';
 }
-h += `<tr class="b"><td class="name">Total (a) + (b)</td>`+
-  cel(somaJ('13961',deSem,ultimo),true)+cel(somaJ('13961',mesCorr+'-01',ultimo))+cel(somaJ('13961',anoCorr+'-01-01',ultimo))+'</tr></table>';
+h += `<tr class="total"><td class="name">Total (a) + (b)</td>`+
+  cel(somaJ('13961',deSem,ultimo))+cel(somaJ('13961',mesCorr+'-01',ultimo))+cel(somaJ('13961',anoCorr+'-01-01',ultimo))+'</tr></table>';
 document.getElementById('tbSemanal').innerHTML = h;
 document.getElementById('semRef').textContent = 'até ' + fdm(ultimo) + '/' + anoCorr;
+document.getElementById('tbNota').textContent =
+  `* Semana = ${fdm(deSem)} a ${fdm(ultimo)} (dias úteis divulgados) · mês = ${mlab(mesCorr)} até ${fdm(ultimo)} · ano = ${anoCorr} até ${fdm(ultimo)}.`;
 document.getElementById('tbFonte').innerHTML =
   `Banco Central do Brasil, câmbio contratado (séries SGS 13961–13970, diárias, divulgação semanal). `+
-  `Semana = dias úteis de ${fdm(deSem)} a ${fdm(ultimo)}; mês e ano até ${fdm(ultimo)}. `+
-  `Importações e vendas entram com sinal negativo nos saldos; a tabela mostra os valores brutos.`;
+  `Importações e vendas entram com sinal negativo nos saldos (a) e (b); a tabela mostra os valores brutos.`;
 
 // ── barras semanais ────────────────────────────────────────────────────────
 {
@@ -370,7 +376,7 @@ document.getElementById('legSaz').innerHTML =
 }
 
 document.getElementById('refline').textContent =
-  `Câmbio contratado (divulgação semanal do BCB) e posição de câmbio dos bancos · dados até ${fdm(ultimo)}/${anoCorr} · build 02/12/2026 12:53`;
+  `Câmbio contratado (divulgação semanal do BCB) e posição de câmbio dos bancos · dados até ${fdm(ultimo)}/${anoCorr} · build 02/12/2026 13:01`;
 document.getElementById('foot').innerHTML =
   `Fonte: Banco Central do Brasil, Sistema Gerenciador de Séries Temporais (SGS). Câmbio contratado: séries diárias `+
   `13961 (saldo total), 13967/13970 (saldos comercial e financeiro), 13962–13966 (exportações por modalidade e importações), `+
